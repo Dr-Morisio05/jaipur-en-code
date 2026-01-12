@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Jaipur Complet Corrigé</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #fdf5e6;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+h1 { margin: 20px; }
+#market, #players { display: flex; justify-content: center; flex-wrap: wrap; margin: 10px; }
+.card {
+    border-radius: 8px;
+    box-shadow: 2px 2px 5px rgba(0,0,0,0.3);
+    margin: 5px;
+    padding: 10px;
+    width: 80px;
+    height: 120px;
+    text-align: center;
+    font-weight: bold;
+    color: white;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    cursor: pointer;
+}
+.selected { border: 3px solid gold; }
+#hand1, #hand2 { display: flex; flex-wrap: wrap; justify-content: center; }
+button { padding: 10px 20px; margin: 10px; font-weight: bold; cursor: pointer; }
+</style>
+</head>
+<body>
+<h1>Jaipur Complet</h1>
+<h2 id="turn">Tour de Joueur 1</h2>
+
+<div id="market"></div>
+
+<div id="players">
+    <div>
+        <h3>Joueur 1 - Points: <span id="score1">0</span></h3>
+        <div id="hand1"></div>
+        <div id="cam1">Chameaux: 0</div>
+    </div>
+    <div>
+        <h3>Joueur 2 - Points: <span id="score2">0</span></h3>
+        <div id="hand2"></div>
+        <div id="cam2">Chameaux: 0</div>
+    </div>
+</div>
+
+<button id="takeMarket">Prendre du marché</button>
+<button id="trade">Échanger</button>
+<button id="sell">Vendre</button>
+
+<script>
+// ---- Définition des cartes ----
+const goods = [
+    {name:"Chameau", color:"#d2b48c"},
+    {name:"Or", color:"#ffd700"},
+    {name:"Argent", color:"#c0c0c0"},
+    {name:"Épice", color:"#ff8c00"},
+    {name:"Soie", color:"#ff1493"},
+    {name:"Cuir", color:"#8b4513"}
+];
+
+// Deck complet
+let deck = [];
+let market = [];
+let hands = [[],[]];
+let camels = [0,0];
+let scores = [0,0];
+let currentPlayer = 0;
+let selectedCards = [];
+
+// Jetons points par marchandise
+const tokens = {
+    "Or":[5,5,5,7,7],
+    "Argent":[5,5,5,7,7],
+    "Épice":[1,2,2,3,3],
+    "Soie":[1,2,2,3,3],
+    "Cuir":[1,1,2,2,3]
+};
+
+// ---- Fonctions de jeu ----
+function initDeck(){
+    deck=[];
+    goods.forEach(g=>{
+        let count = g.name==="Chameau"?11:6;
+        for(let i=0;i<count;i++) deck.push({...g}); // copie pour éviter références
+    });
+    shuffle(deck);
+}
+
+function shuffle(array){
+    for(let i=array.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));
+        [array[i],array[j]]=[array[j],array[i]];
+    }
+}
+
+function draw(n){ let drawn=[]; for(let i=0;i<n;i++){ if(deck.length>0) drawn.push(deck.pop()); } return drawn; }
+
+function initGame(){
+    initDeck();
+    hands[0]=draw(5);
+    hands[1]=draw(5);
+    market=draw(5);
+    camels=[0,0];
+    updateDisplay();
+}
+
+// ---- Affichage ----
+function updateDisplay(){
+    document.getElementById("turn").textContent=`Tour de Joueur ${currentPlayer+1}`;
+    let marketDiv=document.getElementById("market");
+    marketDiv.innerHTML="";
+    market.forEach((c,i)=>{
+        let div=document.createElement("div");
+        div.textContent=c.name;
+        div.className="card"+(selectedCards.includes("m"+i)?" selected":"");
+        div.style.background=c.color;
+        div.onclick=()=>selectCard("m"+i);
+        marketDiv.appendChild(div);
+    });
+
+    ["hand1","hand2"].forEach((id,idx)=>{
+        let container=document.getElementById(id);
+        container.innerHTML="";
+        hands[idx].forEach((c,i)=>{
+            let div=document.createElement("div");
+            div.textContent=c.name;
+            div.className="card"+(selectedCards.includes(idx+"h"+i)?" selected":"");
+            div.style.background=c.color;
+            div.onclick=()=>selectCard(idx+"h"+i);
+            container.appendChild(div);
+        });
+    });
+
+    document.getElementById("cam1").textContent="Chameaux: "+camels[0];
+    document.getElementById("cam2").textContent="Chameaux: "+camels[1];
+    document.getElementById("score1").textContent=scores[0];
+    document.getElementById("score2").textContent=scores[1];
+}
+
+function selectCard(id){
+    // Seules les cartes du joueur courant ou du marché peuvent être sélectionnées
+    if(id.startsWith("m") || id.startsWith(currentPlayer+"h")){
+        if(selectedCards.includes(id)) selectedCards=selectedCards.filter(c=>c!==id);
+        else selectedCards.push(id);
+        updateDisplay();
+    } else {
+        alert("Tu ne peux sélectionner que tes cartes ou le marché !");
+    }
+}
+
+// ---- Actions ----
+document.getElementById("takeMarket").onclick=function(){
+    if(selectedCards.length!==1 || !selectedCards[0].startsWith("m")) { alert("Sélectionne 1 carte marché"); return; }
+    let idx=parseInt(selectedCards[0].slice(1));
+    if(market[idx].name==="Chameau"){ camels[currentPlayer]++; }
+    else { 
+        if(hands[currentPlayer].length>=7){ alert("Main pleine !"); return; }
+        hands[currentPlayer].push(market[idx]); 
+    }
+    market[idx]=deck.length>0?deck.pop():null;
+    market=market.filter(c=>c!==null);
+    endTurn();
+};
+
+document.getElementById("trade").onclick = function() {
+    if(selectedCards.length < 2) { alert("Sélectionne au moins 2 cartes"); return; }
+
+    let handIdx = [], marketIdx = [];
+    for(let id of selectedCards){
+        if(id.startsWith(currentPlayer+"h")) handIdx.push(parseInt(id.slice(2)));
+        else if(id.startsWith("m")) marketIdx.push(parseInt(id.slice(1)));
+        else { alert("Tu ne peux échanger que tes cartes ou le marché !"); return; }
+    }
+
+    if(handIdx.length !== marketIdx.length){ alert("Doit échanger le même nombre de cartes !"); return; }
+
+    for(let i = 0; i < handIdx.length; i++){
+        let h = handIdx[i], m = marketIdx[i];
+        let tmp = hands[currentPlayer][h];
+        hands[currentPlayer][h] = market[m];
+        market[m] = tmp;
+    }
+
+    endTurn();
+};
+document.getElementById("sell").onclick = function () {
+
+    if (selectedCards.length === 0) {
+        alert("Sélectionne des cartes à vendre");
+        return;
+    }
+
+    // Vérifier que toutes les cartes sont du joueur courant
+    let indices = [];
+    for (let id of selectedCards) {
+        if (!id.startsWith(currentPlayer + "h")) {
+            alert("Tu ne peux vendre que TES cartes");
+            return;
+        }
+        indices.push(parseInt(id.slice(2)));
+    }
+
+    // Type de la première carte
+    let type = hands[currentPlayer][indices[0]].name;
+
+    if (type === "Chameau") {
+        alert("On ne peut pas vendre des chameaux");
+        return;
+    }
+
+    // Vérifier que toutes les cartes sont du même type
+    for (let i of indices) {
+        if (hands[currentPlayer][i].name !== type) {
+            alert("Toutes les cartes vendues doivent être identiques");
+            return;
+        }
+    }
+
+    // Calcul des points
+    let count = indices.length;
+    let jetons = tokens[type].splice(-count);
+    let points = jetons.reduce((a, b) => a + b, 0);
+    scores[currentPlayer] += points;
+
+    // Supprimer les cartes (du plus grand index au plus petit)
+    indices.sort((a, b) => b - a);
+    for (let i of indices) {
+        hands[currentPlayer].splice(i, 1);
+    }
+
+    endTurn();
+};
+function endTurn(){
+    selectedCards=[];
+    currentPlayer=1-currentPlayer;
+    updateDisplay();
+    checkEnd();
+}
+
+function checkEnd(){
+    if(deck.length===0 || hands[0].length===0 || hands[1].length===0){
+        let winner = scores[0]>scores[1]? "Joueur 1": scores[1]>scores[0]? "Joueur 2":"Égalité";
+        alert(`Fin du jeu !\nJoueur 1: ${scores[0]} points\nJoueur 2: ${scores[1]} points\nGagnant: ${winner}`);
+    }
+}
+
+// ---- Lancement du jeu ----
+initGame();
+</script>
+</body>
+</html>
